@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数据资产助手</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#ffffff;--text:#111827;--text2:#6b7280;--text3:#9ca3af;
+  --border:#e5e7eb;--surface:#f9fafb;--code-bg:#f3f4f6;
+  --accent:#2563eb;--accent-light:#eff6ff;
+  --green:#10b981;--red:#ef4444;
+  --radius:12px;--radius-sm:8px;
+}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  font-size:15px;line-height:1.6;color:var(--text);background:var(--bg)}
+
+/* ── Layout ── */
+#app{display:flex;flex-direction:column;height:100%;max-width:800px;margin:0 auto}
+#chat-area{flex:1;overflow-y:auto;padding:24px 20px 12px}
+#input-area{padding:12px 20px 24px;border-top:1px solid var(--border);background:var(--bg)}
+
+/* ── Empty state ── */
+#empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:100%;gap:8px;user-select:none}
+#empty-state h1{font-size:22px;font-weight:600;color:var(--text)}
+#empty-state .sub{font-size:13px;color:var(--text3);margin-bottom:24px}
+.examples{display:flex;flex-direction:column;gap:8px;width:100%;max-width:420px}
+.example-btn{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:10px 14px;font-size:13px;color:var(--text2);cursor:pointer;text-align:left;
+  transition:border-color .15s,color .15s}
+.example-btn:hover{border-color:var(--accent);color:var(--text)}
+
+/* ── Messages ── */
+#messages{display:flex;flex-direction:column;gap:24px}
+.msg{animation:fadeUp .25s ease}
+.msg-user{display:flex;justify-content:flex-end}
+.msg-user .bubble{background:var(--surface);border-radius:18px 18px 4px 18px;padding:10px 16px;
+  max-width:75%;white-space:pre-wrap;word-break:break-word}
+.msg-assistant{display:flex;flex-direction:column;gap:8px}
+
+/* ── Thinking ── */
+.thinking{border-left:2px solid var(--border);margin-left:2px;padding-left:16px}
+.thinking-hdr{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;
+  color:var(--text3);cursor:pointer;user-select:none;padding:2px 0}
+.thinking-hdr .arrow{transition:transform .2s;font-size:10px}
+.thinking-hdr.collapsed .arrow{transform:rotate(-90deg)}
+.thinking-steps{overflow:hidden;transition:max-height .25s ease}
+.thinking-hdr.collapsed+.thinking-steps{max-height:0 !important}
+.step{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px;color:var(--text2);
+  animation:fadeIn .2s ease}
+.step-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.step-dot.running{background:var(--accent);animation:pulse 1s ease infinite}
+.step-dot.done{background:var(--green)}
+.step-dot.error{background:var(--red)}
+.step-label{font-weight:500;color:var(--text)}
+.step-detail{color:var(--text3);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:320px}
+
+/* ── Answer content (markdown) ── */
+.answer{line-height:1.7}
+.answer h1,.answer h2,.answer h3{margin:16px 0 8px;font-weight:600}
+.answer h2{font-size:17px}
+.answer h3{font-size:15px}
+.answer p{margin:6px 0}
+.answer ul,.answer ol{margin:6px 0;padding-left:20px}
+.answer table{border-collapse:collapse;width:100%;margin:10px 0;font-size:13px}
+.answer th,.answer td{border:1px solid var(--border);padding:6px 10px;text-align:left}
+.answer th{background:var(--surface);font-weight:600;white-space:nowrap}
+.answer pre{background:var(--code-bg);border-radius:var(--radius-sm);padding:14px 16px;
+  overflow-x:auto;margin:10px 0;font-size:13px;line-height:1.5}
+.answer code{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:0.9em}
+.answer p code{background:var(--code-bg);padding:2px 5px;border-radius:4px}
+.answer blockquote{border-left:3px solid var(--border);padding-left:12px;color:var(--text2);margin:8px 0}
+.answer hr{border:none;border-top:1px solid var(--border);margin:16px 0}
+
+/* ── Loading indicator ── */
+.loading-dots{display:inline-flex;gap:4px;padding:8px 0}
+.loading-dots span{width:6px;height:6px;border-radius:50%;background:var(--text3);
+  animation:blink 1.2s ease infinite}
+.loading-dots span:nth-child(2){animation-delay:.2s}
+.loading-dots span:nth-child(3){animation-delay:.4s}
+
+/* ── Input ── */
+.input-wrap{display:flex;align-items:flex-end;gap:8px;border:1px solid var(--border);
+  border-radius:var(--radius);padding:8px 12px;transition:border-color .15s;background:var(--bg)}
+.input-wrap:focus-within{border-color:var(--accent)}
+#input{flex:1;border:none;outline:none;resize:none;font:inherit;line-height:1.5;
+  max-height:160px;background:transparent;-webkit-user-select:text;user-select:text;
+  padding:0;min-height:24px}
+#send-btn{width:32px;height:32px;border:none;border-radius:8px;background:var(--accent);
+  color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;transition:opacity .15s}
+#send-btn:disabled{opacity:.35;cursor:default}
+#send-btn svg{width:18px;height:18px}
+
+/* ── Error ── */
+.error-msg{color:var(--red);font-size:13px;padding:8px 12px;background:#fef2f2;
+  border-radius:var(--radius-sm);border:1px solid #fecaca}
+
+/* ── Animations ── */
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes blink{0%,100%{opacity:.3}50%{opacity:1}}
+
+/* ── Responsive ── */
+@media(max-width:640px){
+  #chat-area{padding:16px 14px 8px}
+  #input-area{padding:8px 14px 16px}
+  .msg-user .bubble{max-width:88%}
+  .step-detail{max-width:180px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="chat-area">
+    <div id="empty-state">
+      <h1>数据资产助手</h1>
+      <p class="sub">指标口径答疑 &middot; 表/字段理解 &middot; SQL 生成</p>
+      <div class="examples">
+        <button class="example-btn" onclick="useExample(this)">dws_tmcs_360_trd_1d 这张表有哪些字段？</button>
+        <button class="example-btn" onclick="useExample(this)">帮我用 txcs_ads.dws_tmcs_360_trd_1d 写个 SQL，查最近 7 天各业态的订单量</button>
+        <button class="example-btn" onclick="useExample(this)">猫超总裁看板里的支付金额指标口径是什么？</button>
+      </div>
+    </div>
+    <div id="messages"></div>
+  </div>
+  <div id="input-area">
+    <div class="input-wrap">
+      <textarea id="input" placeholder="输入你的问题..." rows="1"></textarea>
+      <button id="send-btn" onclick="handleSend()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+<script>
+const TOOL_LABELS={
+  'load_skill':'加载技能指南',
+  'read_skill_reference':'读取参考文档',
+  'dataworks-service__get_table_schema':'查询表结构',
+  'dataworks-service__get_table_ddl':'获取 DDL',
+  'dataworks-service__get_meta_table_basic_info':'查询表信息',
+  'dataworks-service__get_meta_table_lineage':'查询血缘关系',
+  'dataworks-service__get_meta_column_lineage':'查询字段血缘',
+  'dataworks-service__query_table_node':'查询生产节点',
+  'dataworks-service__get_node_code':'获取产出代码',
+  'dataworks-service__get_file':'获取开发代码',
+  'dataworks-service__get_node_parents_by_id':'查询上游节点',
+  'execute-odps-query-sql__execute_query_sql':'执行 SQL',
+  'execute-odps-query-sql__submit_odps_sql':'提交 SQL 任务',
+  'execute-odps-query-sql__fetch_odps_result':'获取 SQL 结果',
+  'execute-odps-query-sql__get_table_schema':'查询表结构',
+  'execute-starrocks-query-sql__execute_starrocks_query':'执行查询',
+  'local__fbi_parse_resource_url':'解析资源 URL',
+  'local__fbi_create_chat':'提交问数',
+  'local__fbi_query_chat_result':'查询问数结果',
+  'local__self_introduction':'自我介绍',
+};
+
+function toolLabel(name){return TOOL_LABELS[name]||name.split('__').pop().replace(/_/g,' ')}
+
+function toolDetail(name,args){
+  if(!args)return '';
+  if(name==='load_skill')return args.skill_name||'';
+  if(name==='read_skill_reference')return args.reference_path||'';
+  if(args.project_name&&args.table_name)return args.project_name+'.'+args.table_name;
+  if(args.table_name)return args.table_name;
+  if(args.node_id)return 'node '+args.node_id;
+  if(args.sql){const s=args.sql.replace(/\s+/g,' ').trim();return s.length>50?s.slice(0,50)+'...':s}
+  if(args.instance_id)return args.instance_id;
+  return '';
+}
+
+// ── State ──
+let conversation=[];
+let busy=false;
+
+const $=s=>document.querySelector(s);
+const chatArea=$('#chat-area');
+const msgBox=$('#messages');
+const emptyState=$('#empty-state');
+const input=$('#input');
+const sendBtn=$('#send-btn');
+
+marked.setOptions({breaks:true,gfm:true});
+
+// ── Auto-resize textarea ──
+function autoResize(){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,160)+'px'}
+input.addEventListener('input',autoResize);
+input.addEventListener('paste',()=>setTimeout(autoResize,0));
+input.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();handleSend()}
+});
+$('.input-wrap').addEventListener('click',()=>input.focus());
+
+function scrollBottom(){chatArea.scrollTo({top:chatArea.scrollHeight,behavior:'smooth'})}
+
+function useExample(btn){input.value=btn.textContent;input.dispatchEvent(new Event('input'));handleSend()}
+
+// ── Send ──
+async function handleSend(){
+  const text=input.value.trim();
+  if(!text||busy)return;
+  busy=true;
+  sendBtn.disabled=true;
+  emptyState.style.display='none';
+
+  // user message
+  conversation.push({role:'user',content:text});
+  appendUserMsg(text);
+  input.value='';input.style.height='auto';
+
+  // assistant placeholder
+  const assistantEl=appendAssistantMsg();
+  const thinkingEl=assistantEl.querySelector('.thinking');
+  const stepsEl=assistantEl.querySelector('.thinking-steps');
+  const answerEl=assistantEl.querySelector('.answer');
+  const hdr=assistantEl.querySelector('.thinking-hdr');
+
+  let stepCount=0;
+  let lastStepDot=null;
+
+  try{
+    const resp=await fetch('/api/chat/stream',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({messages:conversation})
+    });
+    if(!resp.ok)throw new Error('请求失败: '+resp.status);
+
+    const reader=resp.body.getReader();
+    const decoder=new TextDecoder();
+    let buf='';
+
+    while(true){
+      const{done,value}=await reader.read();
+      if(done)break;
+      buf+=decoder.decode(value,{stream:true});
+      const lines=buf.split('\n');
+      buf=lines.pop()||'';
+
+      for(const line of lines){
+        if(!line.startsWith('data: '))continue;
+        const raw=line.slice(6);
+        if(raw==='[DONE]')break;
+        let ev;
+        try{ev=JSON.parse(raw)}catch{continue}
+
+        if(ev.type==='tool_call'){
+          thinkingEl.style.display='block';
+          stepCount++;
+          const step=document.createElement('div');
+          step.className='step';
+          const dot=document.createElement('span');
+          dot.className='step-dot running';
+          const lbl=document.createElement('span');
+          lbl.className='step-label';
+          lbl.textContent=toolLabel(ev.name);
+          step.appendChild(dot);
+          step.appendChild(lbl);
+          const det=toolDetail(ev.name,ev.arguments);
+          if(det){
+            const d=document.createElement('span');
+            d.className='step-detail';
+            d.textContent=det;
+            step.appendChild(d);
+          }
+          stepsEl.appendChild(step);
+          lastStepDot=dot;
+          scrollBottom();
+        }
+        else if(ev.type==='tool_result'){
+          if(lastStepDot){lastStepDot.className='step-dot done';lastStepDot=null}
+        }
+        else if(ev.type==='content'){
+          if(lastStepDot){lastStepDot.className='step-dot done';lastStepDot=null}
+          hdr.querySelector('.count').textContent=stepCount+'步';
+          hdr.classList.add('collapsed');
+          answerEl.innerHTML=marked.parse(ev.text);
+          conversation.push({role:'assistant',content:ev.text});
+          scrollBottom();
+        }
+        else if(ev.type==='error'){
+          answerEl.innerHTML='<div class="error-msg">'+escHtml(ev.text)+'</div>';
+          scrollBottom();
+        }
+      }
+    }
+  }catch(e){
+    const answerEl2=assistantEl.querySelector('.answer');
+    answerEl2.innerHTML='<div class="error-msg">'+escHtml(e.message)+'</div>';
+  }finally{
+    // remove loading dots if present
+    const ld=assistantEl.querySelector('.loading-dots');
+    if(ld)ld.remove();
+    busy=false;
+    sendBtn.disabled=false;
+    input.focus();
+    scrollBottom();
+  }
+}
+
+function appendUserMsg(text){
+  const el=document.createElement('div');
+  el.className='msg msg-user';
+  el.innerHTML='<div class="bubble">'+escHtml(text)+'</div>';
+  msgBox.appendChild(el);
+  scrollBottom();
+}
+
+function appendAssistantMsg(){
+  const el=document.createElement('div');
+  el.className='msg msg-assistant';
+  el.innerHTML=`
+    <div class="thinking" style="display:none">
+      <div class="thinking-hdr" onclick="toggleThinking(this)">
+        <span class="arrow">&#9662;</span>
+        <span>思考过程</span>
+        <span class="count" style="margin-left:2px;color:var(--text3)"></span>
+      </div>
+      <div class="thinking-steps"></div>
+    </div>
+    <div class="loading-dots"><span></span><span></span><span></span></div>
+    <div class="answer"></div>`;
+  msgBox.appendChild(el);
+  scrollBottom();
+  return el;
+}
+
+function toggleThinking(hdr){hdr.classList.toggle('collapsed')}
+
+function escHtml(s){
+  const d=document.createElement('div');d.textContent=s;return d.innerHTML;
+}
+</script>
+</body>
+</html>

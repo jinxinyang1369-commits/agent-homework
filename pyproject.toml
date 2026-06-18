@@ -1,0 +1,19 @@
+[project]
+name = "ai-agent-framework"
+version = "0.1.0"
+description = "Minimal, extensible AI Agent framework"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.110.0",
+    "uvicorn[standard]>=0.24.0",
+    "openai>=1.40.0",
+    "pydantic>=2.0",
+    "python-dotenv>=1.0.0",
+    "mcp>=1.2.0",
+    "requests>=2.28.0",
+    "pyyaml>=6.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]

@@ -1,0 +1,11 @@
+.env
+.venv/
+__pycache__/
+*.egg-info/
+*.pyc
+.DS_Store
+.idea/
+.claude/
+
+mcp_servers.json
+var/

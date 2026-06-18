@@ -1,0 +1,15 @@
+# ChatBI 配置（fbi-ask-data skill 专用）
+# 放在 app/config/ 而非 skills/fbi-ask-data/，避免被 SkillRegistry.read_skill_reference 暴露给 LLM。
+
+# 服务域名
+server_domain: https://fbi.alibaba-inc.com
+
+# 应用配置
+token: 539865_38820f910f2d42ac9ff6c2dd8ce3e89d
+assistant_id: 6fc6037c6ced4ea29260c58fc906aa4d
+
+# 结果展示格式：markdown（默认）或 json（结构化数据输出）
+result_format: markdown
+
+# 查询模式：think（思考模式，默认）或 quick（极速模式）
+query_mode: think
